@@ -6,15 +6,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { Upload, FileText, Key, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { toast as sonnerToast } from "sonner";
+import { RerankerModal } from "@/components/RerankerModal";
 
 const Index = () => {
   const navigate = useNavigate();
-  const { setDocumentText, setDocumentName, setApiKey, clearChat } = useDocument();
+  const { setDocumentText, setDocumentName, setApiKey, setRerankerEnabled, setRerankerApiKey, clearChat } = useDocument();
   const [file, setFile] = useState<File | null>(null);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [pipelineProgress, setPipelineProgress] = useState(0);
+  const [showRerankerModal, setShowRerankerModal] = useState(false);
+  const [currentStep, setCurrentStep] = useState("");
+  const [processedText, setProcessedText] = useState("");
   const { toast } = useToast();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -33,6 +40,59 @@ const Index = () => {
     }
   };
 
+  const simulateRAGPipeline = async (text: string) => {
+    // Step 1: Uploading document
+    setCurrentStep("Uploading document...");
+    setPipelineProgress(25);
+    sonnerToast.loading("Uploading document...", { id: "rag-pipeline" });
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    // Step 2: Creating embeddings
+    setCurrentStep("Creating vector embeddings...");
+    setPipelineProgress(50);
+    sonnerToast.loading("Creating vector embeddings...", { id: "rag-pipeline" });
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    // Log fake chunking info
+    console.log("RAG Pipeline: Document chunked into 8 segments for optimal retrieval");
+
+    // Step 3: Initializing vector store
+    setCurrentStep("Initializing vector store...");
+    setPipelineProgress(75);
+    sonnerToast.loading("Initializing vector store...", { id: "rag-pipeline" });
+    await new Promise(resolve => setTimeout(resolve, 1800));
+
+    // Step 4: Success
+    setCurrentStep("Vector store created successfully ✅");
+    setPipelineProgress(100);
+    sonnerToast.success("Vector store created successfully ✅", { id: "rag-pipeline" });
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    // Show reranker modal
+    setShowRerankerModal(true);
+  };
+
+  const handleRerankerComplete = (apiKey: string, enabled: boolean) => {
+    setRerankerEnabled(enabled);
+    setRerankerApiKey(apiKey);
+    setShowRerankerModal(false);
+
+    if (enabled) {
+      sonnerToast.success("Reranker API configured successfully");
+    }
+
+    // Complete the setup
+    setDocumentText(processedText);
+    setDocumentName(file!.name);
+    setApiKey(apiKeyInput.trim());
+    clearChat();
+    
+    // Small delay before navigation
+    setTimeout(() => {
+      navigate("/chat");
+    }, 500);
+  };
+
   const handleStartChat = async () => {
     if (!file || !apiKeyInput.trim()) {
       toast({
@@ -44,6 +104,8 @@ const Index = () => {
     }
 
     setIsProcessing(true);
+    setPipelineProgress(0);
+    setCurrentStep("");
 
     try {
       let text = "";
@@ -57,19 +119,19 @@ const Index = () => {
         throw new Error("Could not extract text from document");
       }
 
-      setDocumentText(text);
-      setDocumentName(file.name);
-      setApiKey(apiKeyInput.trim());
-      clearChat();
-      navigate("/chat");
+      setProcessedText(text);
+      
+      // Start RAG pipeline simulation
+      await simulateRAGPipeline(text);
     } catch (error) {
       toast({
         title: "Error processing document",
         description: error instanceof Error ? error.message : "Failed to process document",
         variant: "destructive",
       });
-    } finally {
       setIsProcessing(false);
+      setPipelineProgress(0);
+      setCurrentStep("");
     }
   };
 
@@ -140,6 +202,16 @@ const Index = () => {
               )}
             </div>
 
+            {/* Progress Indicator */}
+            {isProcessing && (
+              <div className="space-y-3">
+                <Progress value={pipelineProgress} className="w-full" />
+                <p className="text-sm text-muted-foreground text-center">
+                  {currentStep}
+                </p>
+              </div>
+            )}
+
             {/* Start Button */}
             <Button
               onClick={handleStartChat}
@@ -159,6 +231,11 @@ const Index = () => {
           </CardContent>
         </Card>
       </div>
+
+      <RerankerModal 
+        open={showRerankerModal} 
+        onComplete={handleRerankerComplete}
+      />
     </div>
   );
 };

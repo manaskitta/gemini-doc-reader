@@ -10,9 +10,13 @@ interface DocumentContextType {
   documentName: string;
   apiKey: string;
   messages: Message[];
+  rerankerEnabled: boolean;
+  rerankerApiKey: string;
   setDocumentText: (text: string) => void;
   setDocumentName: (name: string) => void;
   setApiKey: (key: string) => void;
+  setRerankerEnabled: (enabled: boolean) => void;
+  setRerankerApiKey: (key: string) => void;
   addMessage: (message: Message) => void;
   clearChat: () => void;
 }
@@ -24,6 +28,8 @@ export const DocumentProvider = ({ children }: { children: ReactNode }) => {
   const [documentName, setDocumentName] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [rerankerEnabled, setRerankerEnabled] = useState(false);
+  const [rerankerApiKey, setRerankerApiKey] = useState("");
 
   const addMessage = (message: Message) => {
     setMessages((prev) => [...prev, message]);
@@ -40,9 +46,13 @@ export const DocumentProvider = ({ children }: { children: ReactNode }) => {
         documentName,
         apiKey,
         messages,
+        rerankerEnabled,
+        rerankerApiKey,
         setDocumentText,
         setDocumentName,
         setApiKey,
+        setRerankerEnabled,
+        setRerankerApiKey,
         addMessage,
         clearChat,
       }}

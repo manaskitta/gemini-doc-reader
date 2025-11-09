@@ -5,13 +5,14 @@ import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { askGemini } from "@/lib/gemini";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ArrowLeft, FileText, Loader2 } from "lucide-react";
+import { ArrowLeft, FileText, Loader2, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const Chat = () => {
   const navigate = useNavigate();
-  const { documentText, documentName, apiKey, messages, addMessage } = useDocument();
+  const { documentText, documentName, apiKey, messages, rerankerEnabled, addMessage } = useDocument();
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -62,6 +63,18 @@ const Chat = () => {
                 <p className="text-xs text-muted-foreground">{documentName}</p>
               </div>
             </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="gap-1.5">
+              <Sparkles className="h-3 w-3" />
+              RAG Pipeline: Active
+            </Badge>
+            {rerankerEnabled && (
+              <Badge variant="default" className="gap-1.5">
+                <Sparkles className="h-3 w-3" />
+                Reranker
+              </Badge>
+            )}
           </div>
         </div>
       </header>
