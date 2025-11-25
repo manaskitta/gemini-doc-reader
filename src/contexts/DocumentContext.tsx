@@ -1,19 +1,23 @@
 import { createContext, useContext, useState, ReactNode } from "react";
 
+import { DocumentMetadata, RoutingResult, RerankedChunk } from "@/types/rag";
+
 interface Message {
   role: "user" | "assistant";
   content: string;
+  routingResults?: RoutingResult[];
+  topChunks?: RerankedChunk[];
 }
 
 interface DocumentContextType {
-  documentText: string;
-  documentName: string;
+  documents: DocumentMetadata[];
   apiKey: string;
   messages: Message[];
   rerankerEnabled: boolean;
   rerankerApiKey: string;
-  setDocumentText: (text: string) => void;
-  setDocumentName: (name: string) => void;
+  addDocument: (doc: DocumentMetadata) => void;
+  removeDocument: (id: string) => void;
+  clearDocuments: () => void;
   setApiKey: (key: string) => void;
   setRerankerEnabled: (enabled: boolean) => void;
   setRerankerApiKey: (key: string) => void;
@@ -24,12 +28,23 @@ interface DocumentContextType {
 const DocumentContext = createContext<DocumentContextType | undefined>(undefined);
 
 export const DocumentProvider = ({ children }: { children: ReactNode }) => {
-  const [documentText, setDocumentText] = useState("");
-  const [documentName, setDocumentName] = useState("");
+  const [documents, setDocuments] = useState<DocumentMetadata[]>([]);
   const [apiKey, setApiKey] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [rerankerEnabled, setRerankerEnabled] = useState(false);
   const [rerankerApiKey, setRerankerApiKey] = useState("");
+
+  const addDocument = (doc: DocumentMetadata) => {
+    setDocuments((prev) => [...prev, doc]);
+  };
+
+  const removeDocument = (id: string) => {
+    setDocuments((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const clearDocuments = () => {
+    setDocuments([]);
+  };
 
   const addMessage = (message: Message) => {
     setMessages((prev) => [...prev, message]);
@@ -42,14 +57,14 @@ export const DocumentProvider = ({ children }: { children: ReactNode }) => {
   return (
     <DocumentContext.Provider
       value={{
-        documentText,
-        documentName,
+        documents,
         apiKey,
         messages,
         rerankerEnabled,
         rerankerApiKey,
-        setDocumentText,
-        setDocumentName,
+        addDocument,
+        removeDocument,
+        clearDocuments,
         setApiKey,
         setRerankerEnabled,
         setRerankerApiKey,
