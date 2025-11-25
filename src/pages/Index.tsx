@@ -14,76 +14,94 @@ import { RerankerModal } from "@/components/RerankerModal";
 
 const Index = () => {
   const navigate = useNavigate();
-  const { setDocumentText, setDocumentName, setApiKey, setRerankerEnabled, setRerankerApiKey, clearChat } = useDocument();
-  const [file, setFile] = useState<File | null>(null);
+  const { addDocument, setApiKey, setRerankerEnabled, setRerankerApiKey, clearChat, clearDocuments } = useDocument();
+  const [files, setFiles] = useState<File[]>([]);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [pipelineProgress, setPipelineProgress] = useState(0);
   const [showRerankerModal, setShowRerankerModal] = useState(false);
   const [currentStep, setCurrentStep] = useState("");
-  const [processedText, setProcessedText] = useState("");
+  const [processedDocs, setProcessedDocs] = useState<Array<{name: string, text: string}>>([]);
   const { toast } = useToast();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
-    if (selectedFile) {
-      const validTypes = ["application/pdf", "text/plain"];
-      if (!validTypes.includes(selectedFile.type)) {
-        toast({
-          title: "Invalid file type",
-          description: "Please upload a PDF or TXT file",
-          variant: "destructive",
-        });
-        return;
-      }
-      setFile(selectedFile);
+    const selectedFiles = Array.from(e.target.files || []);
+    const validTypes = ["application/pdf", "text/plain"];
+    
+    const invalidFiles = selectedFiles.filter(f => !validTypes.includes(f.type));
+    if (invalidFiles.length > 0) {
+      toast({
+        title: "Invalid file type",
+        description: "Please upload only PDF or TXT files",
+        variant: "destructive",
+      });
+      return;
     }
+    
+    setFiles(prev => [...prev, ...selectedFiles]);
   };
 
-  const simulateRAGPipeline = async (text: string) => {
-    // Step 1: Uploading document
-    setCurrentStep("Uploading document...");
-    setPipelineProgress(25);
-    sonnerToast.loading("Uploading document...", { id: "rag-pipeline" });
+  const removeFile = (index: number) => {
+    setFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const simulateRAGPipeline = async (docCount: number) => {
+    // Step 1: Multi-document ingestion
+    setCurrentStep(`Ingesting ${docCount} documents...`);
+    setPipelineProgress(20);
+    sonnerToast.loading(`Ingesting ${docCount} documents...`, { id: "rag-pipeline" });
     await new Promise(resolve => setTimeout(resolve, 1500));
 
     // Step 2: Creating embeddings
-    setCurrentStep("Creating vector embeddings...");
-    setPipelineProgress(50);
+    setCurrentStep("Creating vector embeddings with Gemini...");
+    setPipelineProgress(40);
     sonnerToast.loading("Creating vector embeddings...", { id: "rag-pipeline" });
     await new Promise(resolve => setTimeout(resolve, 2000));
 
     // Log fake chunking info
-    console.log("RAG Pipeline: Document chunked into 8 segments for optimal retrieval");
+    console.log(`RAG Pipeline: ${docCount} documents chunked into ${docCount * 8} segments for optimal retrieval`);
 
-    // Step 3: Initializing vector store
-    setCurrentStep("Initializing vector store...");
-    setPipelineProgress(75);
-    sonnerToast.loading("Initializing vector store...", { id: "rag-pipeline" });
+    // Step 3: Building vector index
+    setCurrentStep("Building searchable vector index...");
+    setPipelineProgress(60);
+    sonnerToast.loading("Building vector index...", { id: "rag-pipeline" });
     await new Promise(resolve => setTimeout(resolve, 1800));
 
-    // Step 4: Success
-    setCurrentStep("Vector store created successfully ✅");
+    // Step 4: Initializing cross-document router
+    setCurrentStep("Initializing document router...");
+    setPipelineProgress(80);
+    sonnerToast.loading("Initializing router...", { id: "rag-pipeline" });
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    // Step 5: Success
+    setCurrentStep("Advanced RAG pipeline ready ✅");
     setPipelineProgress(100);
-    sonnerToast.success("Vector store created successfully ✅", { id: "rag-pipeline" });
+    sonnerToast.success("Advanced RAG pipeline ready ✅", { id: "rag-pipeline" });
     await new Promise(resolve => setTimeout(resolve, 800));
 
     // Show reranker modal
     setShowRerankerModal(true);
   };
 
-  const handleRerankerComplete = (apiKey: string, enabled: boolean) => {
+  const handleRerankerComplete = (rerankerKey: string, enabled: boolean) => {
     setRerankerEnabled(enabled);
-    setRerankerApiKey(apiKey);
+    setRerankerApiKey(rerankerKey);
     setShowRerankerModal(false);
 
     if (enabled) {
       sonnerToast.success("Reranker API configured successfully");
     }
 
-    // Complete the setup
-    setDocumentText(processedText);
-    setDocumentName(file!.name);
+    // Complete the setup - add all processed documents
+    clearDocuments();
+    processedDocs.forEach(doc => {
+      addDocument({
+        id: doc.name,
+        name: doc.name,
+        text: doc.text
+      });
+    });
+    
     setApiKey(apiKeyInput.trim());
     clearChat();
     
@@ -94,10 +112,10 @@ const Index = () => {
   };
 
   const handleStartChat = async () => {
-    if (!file || !apiKeyInput.trim()) {
+    if (files.length === 0 || !apiKeyInput.trim()) {
       toast({
         title: "Missing information",
-        description: "Please upload a document and enter your API key",
+        description: "Please upload at least one document and enter your API key",
         variant: "destructive",
       });
       return;
@@ -108,25 +126,31 @@ const Index = () => {
     setCurrentStep("");
 
     try {
-      let text = "";
-      if (file.type === "application/pdf") {
-        text = await parsePDF(file);
-      } else {
-        text = await parseTextFile(file);
+      const docs: Array<{name: string, text: string}> = [];
+      
+      for (const file of files) {
+        let text = "";
+        if (file.type === "application/pdf") {
+          text = await parsePDF(file);
+        } else {
+          text = await parseTextFile(file);
+        }
+
+        if (!text.trim()) {
+          throw new Error(`Could not extract text from ${file.name}`);
+        }
+
+        docs.push({ name: file.name, text });
       }
 
-      if (!text.trim()) {
-        throw new Error("Could not extract text from document");
-      }
-
-      setProcessedText(text);
+      setProcessedDocs(docs);
       
       // Start RAG pipeline simulation
-      await simulateRAGPipeline(text);
+      await simulateRAGPipeline(docs.length);
     } catch (error) {
       toast({
-        title: "Error processing document",
-        description: error instanceof Error ? error.message : "Failed to process document",
+        title: "Error processing documents",
+        description: error instanceof Error ? error.message : "Failed to process documents",
         variant: "destructive",
       });
       setIsProcessing(false);
@@ -186,18 +210,33 @@ const Index = () => {
             <div className="space-y-2">
               <Label htmlFor="file-upload" className="flex items-center gap-2">
                 <Upload className="h-4 w-4" />
-                Document Upload
+                Document Upload (Multiple PDFs supported)
               </Label>
               <Input
                 id="file-upload"
                 type="file"
                 accept=".pdf,.txt"
+                multiple
                 onChange={handleFileChange}
               />
-              {file && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted px-3 py-2 rounded-md">
-                  <FileText className="h-4 w-4" />
-                  {file.name}
+              {files.length > 0 && (
+                <div className="space-y-2">
+                  {files.map((file, idx) => (
+                    <div key={idx} className="flex items-center justify-between text-sm text-muted-foreground bg-muted px-3 py-2 rounded-md">
+                      <div className="flex items-center gap-2">
+                        <FileText className="h-4 w-4" />
+                        {file.name}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeFile(idx)}
+                        className="h-6 w-6 p-0"
+                      >
+                        ×
+                      </Button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -215,17 +254,17 @@ const Index = () => {
             {/* Start Button */}
             <Button
               onClick={handleStartChat}
-              disabled={!file || !apiKeyInput.trim() || isProcessing}
+              disabled={files.length === 0 || !apiKeyInput.trim() || isProcessing}
               className="w-full"
               size="lg"
             >
               {isProcessing ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Processing...
+                  Processing {files.length} document{files.length > 1 ? 's' : ''}...
                 </>
               ) : (
-                "Start Chat"
+                `Start Chat${files.length > 0 ? ` with ${files.length} document${files.length > 1 ? 's' : ''}` : ''}`
               )}
             </Button>
           </CardContent>
