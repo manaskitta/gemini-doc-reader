@@ -4,7 +4,9 @@
 
 DocChat is an **advanced multi-document RAG (Retrieval-Augmented Generation) simulation** that uses Google's Gemini API to simulate a complete RAG pipeline through sophisticated prompting strategies. The system handles multiple research papers, performs intelligent document routing, chunk retrieval with reranking, and generates grounded answers with inline citations.
 
-**Key Point**: This is a **frontend simulation** of a RAG pipeline. There is no actual vector database, embeddings storage, or traditional RAG infrastructure. Instead, it uses **multi-step chain-of-thought prompting** with Gemini to simulate each RAG component.
+**Key Point**: This is a **frontend simulation** of a RAG pipeline. There is no actual vector database, embeddings storage, or traditional RAG infrastructure. Instead, it uses **multi-tiered chain-of-thought prompting** with Gemini API to simulate each RAG component through three distinct intelligence stages.
+
+**Important**: The external reranker APIs (Cohere/VoyageAI) shown in RerankerModal and backend/reranker.py are **not integrated** - all reranking is simulated through Gemini prompting.
 
 ---
 
@@ -65,7 +67,7 @@ DocChat is an **advanced multi-document RAG (Retrieval-Augmented Generation) sim
 1. User selects one or more PDF/TXT files via `<input type="file" multiple>`
 2. Files are validated:
    - Type check: Must be `.pdf` or `.txt`
-   - Size check: Max 20MB per file
+   - Size check: Max 20MB per file (Lovable platform limitation)
 3. Valid files are stored in component state: `files: File[]`
 
 ### Step 2: PDF Text Extraction (`pdfParser.ts`)
@@ -110,10 +112,14 @@ Displays sequential toast notifications:
 
 **Location**: `src/components/RerankerModal.tsx`
 
-- Modal prompts user to enter optional reranker API key
+**IMPORTANT**: This modal is for UI/UX demonstration only. The reranker API key is collected but **never used**.
+
+- Modal prompts user to enter optional reranker API key (Cohere/VoyageAI)
 - User can skip or enter key
-- Key is stored in context but **not used** (simulation only)
-- Provides UX appearance of advanced RAG configuration
+- Key is stored in context: `rerankerEnabled` and `rerankerApiKey`
+- **Backend file `backend/reranker.py` exists but is never called**
+- **Actual reranking is performed by Gemini API** in Tier 2 (see below)
+- Provides UX appearance of advanced RAG configuration for demonstration
 
 ### Step 5: Document Storage in Context
 
@@ -247,9 +253,11 @@ If JSON parsing fails, returns all documents with default score 0.5.
 **Function**: `retrieveAndRerankChunks(apiKey, query, selectedDocuments, topK)`  
 **Location**: `src/lib/geminiAdvanced.ts`
 
+**Note**: Despite the RerankerModal UI, this function does **NOT use external reranker APIs** (Cohere/VoyageAI). All reranking is simulated through Gemini API prompting. The backend/reranker.py file is not integrated.
+
 #### Input:
 - User query
-- Documents selected by Router (confidence > 0.5)
+- Documents selected by Router (confidence > 0.3)
 - `topK`: Number of chunks to return (default: 10)
 
 #### Process:
